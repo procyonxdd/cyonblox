@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>CyonBlox — Sign Up</title><link rel="stylesheet" href="../css/style.css"></head>
+<body>
+<div id="topbar"></div>
+<div style="padding:40px 20px 60px;display:flex;justify-content:center;">
+  <div class="form-card" style="max-width:520px;width:100%;">
+    <h2>Create your account</h2>
+    <div class="sub">Free forever · Starts with 🍋 1,000 Peels · Sequential ID assigned at signup</div>
+    <div class="form-group"><label>Username *</label>
+      <input type="text" id="u" placeholder="3–20 chars: letters, numbers, _" maxlength="20" autocomplete="username">
+      <div class="form-error" id="err-u"></div>
+    </div>
+    <div class="form-group"><label>Password *</label>
+      <input type="password" id="p" placeholder="At least 6 characters" autocomplete="new-password">
+      <div class="form-error" id="err-p"></div>
+    </div>
+    <div class="form-group"><label>Confirm Password *</label>
+      <input type="password" id="p2" placeholder="Repeat password" autocomplete="new-password">
+      <div class="form-error" id="err-p2"></div>
+    </div>
+
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;">🎨 Customize Your Character</div>
+      <div style="display:flex;gap:16px;align-items:flex-start;">
+        <div class="char-3d-wrap" style="width:100px;height:130px;flex-shrink:0;">
+          <canvas id="char-preview" width="100" height="130"></canvas>
+        </div>
+        <div style="flex:1;">
+          <div style="margin-bottom:10px;">
+            <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Body</div>
+            <div class="color-picker-row" id="body-colors"></div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Head</div>
+            <div class="color-picker-row" id="head-colors"></div>
+          </div>
+          <div>
+            <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;">Pants</div>
+            <div class="color-picker-row" id="pants-colors"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:16px;">
+      <input type="checkbox" id="agree" style="margin-top:3px;width:auto;">
+      <label for="agree" style="font-size:12px;color:var(--text2);">I agree to the <a href="#">Terms</a> and I am at least 13 years old.</label>
+    </div>
+    <div class="form-error" id="err-g"></div>
+    <button class="btn btn-primary" style="width:100%;padding:11px;" id="btn" onclick="go()">Create Account →</button>
+    <div class="form-divider">already have an account?</div>
+    <a class="btn btn-secondary" style="width:100%;" href="login.html">Log In</a>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script>
+renderNav("","../");
+if (API.isLoggedIn()) window.location = "../index.html";
+
+const PALETTES = {
+  body:  ["#4f8eff","#ef4444","#22c55e","#f97316","#a855f7","#ec4899","#14b8a6","#f59e0b","#6366f1","#ffffff"],
+  head:  ["#f5c518","#fde68a","#fed7aa","#fecaca","#bbf7d0","#e0e7ff","#f3f4f6","#fef3c7","#ddd6fe","#c7d2fe"],
+  pants: ["#1e222e","#111827","#1e1b2e","#0f172a","#1c1917","#18181b","#172554","#14532d","#450a0a","#4a044e"],
+};
+let avatar = { bodyColor: PALETTES.body[0], headColor: PALETTES.head[0], pantsColor: PALETTES.pants[0], shoeColor:"#111" };
+
+function updatePreview() {
+  const c = document.getElementById("char-preview");
+  CyonChar.renderToCanvas(c, avatar, 0x1e222e);
+}
+
+Object.entries(PALETTES).forEach(([part, colors]) => {
+  const key = part + "Color";
+  const container = document.getElementById(part + "-colors");
+  colors.forEach(color => {
+    const s = document.createElement("div");
+    s.className = "color-swatch" + (avatar[key] === color ? " sel" : "");
+    s.style.background = color;
+    if (color === "#ffffff") s.style.outline = "1px solid var(--border)";
+    s.onclick = () => {
+      avatar[key] = color;
+      container.querySelectorAll(".color-swatch").forEach(x => x.classList.remove("sel"));
+      s.classList.add("sel");
+      updatePreview();
+    };
+    container.appendChild(s);
+  });
+});
+
+updatePreview();
+
+async function go() {
+  document.querySelectorAll(".form-error").forEach(e => e.style.display="none");
+  const u=document.getElementById("u").value.trim(), p=document.getElementById("p").value, p2=document.getElementById("p2").value;
+  const agree=document.getElementById("agree").checked;
+  let ok=true;
+  if (!u||!/^[a-zA-Z0-9_]{3,20}$/.test(u)) { showErr("err-u","Username must be 3–20 letters/numbers/_"); ok=false; }
+  if (!p||p.length<6) { showErr("err-p","Password must be at least 6 characters"); ok=false; }
+  if (p!==p2) { showErr("err-p2","Passwords don't match"); ok=false; }
+  if (!agree) { showErr("err-g","Agree to the Terms to continue"); ok=false; }
+  if (!ok) return;
+  const btn=document.getElementById("btn"); btn.textContent="Creating account…"; btn.disabled=true;
+  try {
+    const user = await API.signup(u, p, avatar);
+    toast(`Welcome to CyonBlox, ${user.username}! You are Player #${user.id} 🎉`);
+    setTimeout(() => window.location = "../index.html", 1200);
+  } catch(e) {
+    if (e.message.includes("taken")) showErr("err-u","Username already taken");
+    else showErr("err-g", e.message);
+    btn.textContent="Create Account →"; btn.disabled=false;
+  }
+}
+function showErr(id, msg) { const el=document.getElementById(id); el.textContent=msg; el.style.display="block"; }
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>CyonBlox — My Games</title><link rel="stylesheet" href="../css/style.css"></head>
+<body>
+<div id="topbar"></div>
+<div class="page-wrap">
+  <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <div><h1 style="font-size:22px;font-weight:800;">My Games</h1><p style="color:var(--text2);font-size:13px;margin-top:4px;">Games you've published</p></div>
+    <a class="btn btn-primary" href="upload.html">+ Upload Game</a>
+  </div>
+  <div class="games-grid" id="my-grid"></div>
+</div>
+<div id="footer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script>
+(async()=>{
+  renderNav("Games","../"); renderFooter();
+  const me=API.getMe();
+  if(!me){document.getElementById("my-grid").innerHTML=`<div class="empty-state" style="grid-column:1/-1"><div class="icon">🔒</div><h3>Log in first</h3><a class="btn btn-primary" style="margin-top:12px;" href="login.html">Log In</a></div>`;return;}
+  const games=await API.getGames({creator_id:me.id}).catch(()=>[]);
+  document.getElementById("my-grid").innerHTML=games.length?games.map(g=>gameCardHTML(g,"../")).join(""):`<div class="empty-state" style="grid-column:1/-1"><div class="icon">🏗️</div><h3>No games yet</h3><p>Build in CyonBlox Studio then <a href="upload.html">upload your .cyon file</a>.</p></div>`;
+})();
+</script>
+</body>
+</html>

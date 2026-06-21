@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>CyonBlox — Friends</title><link rel="stylesheet" href="../css/style.css"></head>
+<body>
+<div id="topbar"></div>
+<div class="page-wrap">
+  <div style="margin-bottom:20px;"><h1 style="font-size:24px;font-weight:800;">Friends</h1><p style="color:var(--text2);font-size:13px;margin-top:4px;">Find players by username or #ID, send requests, manage your friends</p></div>
+  <div id="no-login" style="display:none;"><div class="empty-state"><div class="icon">🔒</div><h3>Log in first</h3><a class="btn btn-primary" style="margin-top:12px;" href="login.html">Log In</a></div></div>
+  <div id="fc">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title">🔍 Find Players</div>
+      <div style="display:flex;gap:10px;">
+        <input type="text" id="search-input" placeholder="Type a username or #123 to search by ID..." style="flex:1;" onkeydown="if(event.key==='Enter')search()">
+        <button class="btn btn-primary" onclick="search()">Search</button>
+      </div>
+      <div id="search-results" style="margin-top:12px;"></div>
+    </div>
+    <div id="requests-section" style="margin-bottom:20px;"></div>
+    <div class="section-title">Your Friends <span id="friend-count" style="font-size:13px;color:var(--text3);font-weight:400;"></span></div>
+    <div id="friends-list"></div>
+  </div>
+</div>
+<div id="footer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script>
+renderNav("Friends","../"); renderFooter();
+const me = API.getMe();
+if (!me) { document.getElementById("no-login").style.display="block"; document.getElementById("fc").style.display="none"; }
+else loadAll();
+
+async function loadAll() {
+  await loadRequests();
+  await loadFriends();
+}
+
+async function loadRequests() {
+  const reqs = await API.getFriendRequests().catch(()=>[]);
+  const sec = document.getElementById("requests-section");
+  if (!reqs.length) { sec.innerHTML=""; return; }
+  sec.innerHTML = `<div class="section-title" style="color:var(--gold);">📬 Pending Requests (${reqs.length})</div>` +
+    reqs.map(r=>`<div class="req-card">
+      <canvas id="rqav-${r.fromUser.id}" width="44" height="55"></canvas>
+      <div style="flex:1;"><div class="friend-name"><a href="profile.html?id=${r.fromUser.id}" style="color:var(--text);">${escHtml(r.fromUser.username)}</a></div><div class="friend-uid">#${r.fromUser.id}</div></div>
+      <button class="btn btn-green btn-sm" onclick="respond(${r.reqId},true)">✓ Accept</button>
+      <button class="btn btn-ghost btn-sm" onclick="respond(${r.reqId},false)">✕ Decline</button>
+    </div>`).join("");
+  reqs.forEach(r=>setTimeout(()=>{const c=document.getElementById("rqav-"+r.fromUser.id);if(c)CyonChar.renderToCanvas(c,r.fromUser.avatar||{},0x1e222e);},0));
+}
+
+async function loadFriends() {
+  const friends = await API.getFriends().catch(()=>[]);
+  document.getElementById("friend-count").textContent=friends.length?`(${friends.length})`:"";
+  document.getElementById("friends-list").innerHTML=friends.length
+    ?friends.map(f=>`<div class="friend-card">
+        <canvas id="fav-${f.id}" width="50" height="62"></canvas>
+        <div style="flex:1;"><div class="friend-name"><a href="profile.html?id=${f.id}" style="color:var(--text);">${escHtml(f.username)}</a></div><div class="friend-uid">#${f.id}</div></div>
+        <a class="btn btn-secondary btn-sm" href="profile.html?id=${f.id}">View</a>
+        <button class="btn btn-ghost btn-sm" onclick="removeFriend(${f.id})">Remove</button>
+      </div>`).join("")
+    :`<div class="empty-state"><div class="icon">👥</div><h3>No friends yet</h3><p>Search for players above to add friends!</p></div>`;
+  friends.forEach(f=>setTimeout(()=>{const c=document.getElementById("fav-"+f.id);if(c)CyonChar.renderToCanvas(c,f.avatar||{},0x1e222e);},0));
+}
+
+async function search() {
+  const q = document.getElementById("search-input").value.trim();
+  const res = document.getElementById("search-results");
+  if (!q) { res.innerHTML=""; return; }
+
+  // Strip # prefix for ID search
+  const query = q.startsWith("#") ? q.slice(1) : q;
+  try {
+    const users = await API.searchUsers(query);
+    const myFriends = await API.getFriends().catch(()=>[]);
+    const friendIds = new Set(myFriends.map(f=>String(f.id)));
+    const filtered = users.filter(u=>String(u.id)!==String(me.id));
+
+    if (!filtered.length) { res.innerHTML=`<p style="color:var(--text3);font-size:13px;padding:8px 0;">No players found for "${escHtml(q)}"</p>`; return; }
+
+    res.innerHTML = filtered.slice(0,10).map(u=>{
+      const isFriend = friendIds.has(String(u.id));
+      return `<div class="friend-card" style="margin-top:8px;">
+        <canvas id="srav-${u.id}" width="44" height="55"></canvas>
+        <div style="flex:1;"><div class="friend-name"><a href="profile.html?id=${u.id}" style="color:var(--text);">${escHtml(u.username)}</a></div><div class="friend-uid">#${u.id}</div></div>
+        ${isFriend
+          ?`<span class="tag tag-green">✅ Friends</span>`
+          :`<button class="btn btn-primary btn-sm" onclick="addFriend(${u.id},this)">➕ Add Friend</button>`}
+      </div>`;
+    }).join("");
+    filtered.slice(0,10).forEach(u=>setTimeout(()=>{const c=document.getElementById("srav-"+u.id);if(c)CyonChar.renderToCanvas(c,u.avatar||{},0x1e222e);},0));
+  } catch(e) {
+    res.innerHTML=`<p style="color:var(--red);font-size:13px;">${escHtml(e.message)}</p>`;
+  }
+}
+
+async function addFriend(toId, btn) {
+  try {
+    await API.sendFriendRequest(toId);
+    btn.textContent="⏳ Sent"; btn.disabled=true; btn.className="btn btn-ghost btn-sm";
+    toast("Friend request sent! ✉️");
+  } catch(e) { toast(e.message,"error"); }
+}
+
+async function respond(reqId, accept) {
+  try {
+    await API.respondFriendRequest(reqId, accept);
+    toast(accept?"Friend added! 🎉":"Request declined.");
+    loadAll();
+  } catch(e) { toast(e.message,"error"); }
+}
+
+async function removeFriend(id) {
+  if (!confirm("Remove this friend?")) return;
+  try { await API.removeFriend(id); toast("Friend removed."); loadFriends(); }
+  catch(e) { toast(e.message,"error"); }
+}
+</script>
+</body>
+</html>
